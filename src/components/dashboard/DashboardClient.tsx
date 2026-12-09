@@ -1,0 +1,145 @@
+"use client";
+
+import { useState } from "react";
+import { useDashboardData } from "@/hooks/useDashboardData";
+import { buildExecutiveCsv } from "@/services/dashboard";
+import type { DashboardSnapshot } from "@/types/dashboard";
+import { CapacityControlSection } from "./CapacityControlSection";
+import { DashboardHeader } from "./DashboardHeader";
+import { FunnelAndAttribution } from "./FunnelAndAttribution";
+import { GoalProgressSection } from "./GoalProgressSection";
+import { KpiGrid } from "./KpiGrid";
+import { RoiAndAttributionSection } from "./RoiAndAttributionSection";
+import { ShiftsAdvisorsAcademic } from "./ShiftsAdvisorsAcademic";
+import { StrategicInsightsSection } from "./StrategicInsightsSection";
+import { WeeklyEvolutionAndDiscards } from "./WeeklyEvolutionAndDiscards";
+
+interface DashboardClientProps {
+  initialSnapshot: DashboardSnapshot;
+}
+
+export function DashboardClient({ initialSnapshot }: DashboardClientProps) {
+  const {
+    filters,
+    snapshot,
+    rebalanced,
+    shiftScenario,
+    isPending,
+    realtimePulse,
+    updateFilters,
+    resetFilters,
+    toggleRebalance,
+    setShiftScenario,
+  } = useDashboardData(initialSnapshot);
+
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const handleExportExecutive = () => {
+    const csv = buildExecutiveCsv(snapshot);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const stamp = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.setAttribute(
+      "download",
+      `UPeU-Conecta-CRM-Ejecutivo-${filters.funnel}-${stamp}.csv`
+    );
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    setToastMessage("Reporte ejecutivo CSV exportado con los filtros activos.");
+    setTimeout(() => setToastMessage(null), 3200);
+  };
+
+  return (
+    <div className="min-h-screen bg-canvas text-indigo-deep">
+      <DashboardHeader
+        filters={filters}
+        funnelBadge={snapshot.funnel.badge}
+        dataSource={snapshot.source}
+        realtimePulse={realtimePulse}
+        onUpdateFilters={updateFilters}
+        onResetFilters={resetFilters}
+        onExport={handleExportExecutive}
+      />
+
+      <main
+        className={`max-w-[1440px] mx-auto px-4 sm:px-6 py-7 flex flex-col gap-6 transition-opacity duration-200 ${
+          isPending ? "opacity-85" : "opacity-100"
+        }`}
+      >
+        {/* Bloque 1: 6 KPIs Ejecutivos con Micro-Gráficos */}
+        <KpiGrid kpis={snapshot.kpis} />
+
+        {/* Bloque Gerencial 1: Avance hacia la Meta de Inscritos */}
+        <GoalProgressSection
+          goalProgress={snapshot.goalProgress}
+          selectedCampus={filters.campus}
+          onSelectCampus={(campus) => updateFilters({ campus })}
+        />
+
+        {/* Bloque 2: Insights Estratégicos Automatizados */}
+        <StrategicInsightsSection insights={snapshot.insights} />
+
+        {/* Bloque Gerencial 2 & 3: Evolución Temporal + Top 5 Motivos de Descarte */}
+        <WeeklyEvolutionAndDiscards
+          title={snapshot.evolutionTitle}
+          subtitle={snapshot.evolutionSubtitle}
+          weeklyEvolution={snapshot.weeklyEvolution}
+          discardReasons={snapshot.discardReasons}
+        />
+
+        {/* Bloque 3: Embudo Dinámico + Atribución de Canales */}
+        <FunnelAndAttribution
+          funnel={snapshot.funnel}
+          channelAttribution={snapshot.channelAttribution}
+          selectedFunnel={filters.funnel}
+          onSelectFunnel={(funnel) => updateFilters({ funnel })}
+        />
+
+        {/* Bloque 4: Tiempos por Turno + Ranking Asesores + Explorador Académico */}
+        <ShiftsAdvisorsAcademic
+          shiftResponse={snapshot.shiftResponse}
+          advisorRanking={snapshot.advisorRanking}
+          selectedAdvisor={filters.advisor}
+          onSelectAdvisor={(advisor) => updateFilters({ advisor })}
+          academicExplorer={snapshot.academicExplorer}
+        />
+
+        {/* Bloque 5: ROI de Campañas y Atribución Multicanal */}
+        <RoiAndAttributionSection
+          roiAndAttribution={snapshot.roiAndAttribution}
+        />
+
+        {/* Bloque 6: Centro de Control de Desempeño y Planificación de Capacidad */}
+        <CapacityControlSection
+          capacity={snapshot.capacityControl}
+          rebalanced={rebalanced}
+          shiftScenario={shiftScenario}
+          onToggleRebalance={toggleRebalance}
+          onChangeShiftScenario={setShiftScenario}
+        />
+      </main>
+
+      {/* Export confirmation toast */}
+      {toastMessage && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 right-5 z-50 inline-flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-navy-exec text-white text-xs font-semibold shadow-xl"
+        >
+          <span
+            className="material-symbols-outlined text-[18px] text-emerald-win"
+            aria-hidden="true"
+          >
+            check_circle
+          </span>
+          {toastMessage}
+        </div>
+      )}
+    </div>
+  );
+}

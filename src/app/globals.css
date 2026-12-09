@@ -1,0 +1,71 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-canvas: #F6F8FC;
+  --color-card: #FFFFFF;
+  --color-surface-soft: #F1F4F9;
+  --color-indigo-deep: #1E293B;
+  --color-navy-exec: #0F294A;
+  --color-noa-violet: #7C3AED;
+  --color-noa-soft: #F3E8FF;
+  --color-emerald-win: #10B981;
+  --color-emerald-soft: #ECFDF5;
+  --color-emerald-text: #065F46;
+  --color-amber-cap: #F59E0B;
+  --color-amber-soft: #FFFBEB;
+  --color-amber-text: #92400E;
+  --color-coral-alert: #F43F5E;
+  --color-coral-soft: #FFF1F2;
+  --color-coral-text: #9F1239;
+  --color-cold-blue: #3B82F6;
+  --color-cold-soft: #EFF6FF;
+  --color-cold-text: #1E40AF;
+  --color-slate-muted: #526075;
+  --color-slate-sub: #475569;
+
+  --font-display: var(--font-plus-jakarta), "Plus Jakarta Sans", sans-serif;
+  --font-body: var(--font-inter), "Inter", sans-serif;
+}
+
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom sleek select chevron styling */
+select.pill-select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23526075' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.15rem center;
+  background-size: 14px 14px;
+}
+
+select.pill-select-violet {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%237C3AED' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.15rem center;
+  background-size: 14px 14px;
+}
+
+/* Soft executive card shadow helper */
+.shadow-exec {
+  box-shadow: 0 4px 24px rgba(15, 41, 74, 0.04);
+}
+
+.shadow-exec-coral {
+  box-shadow: 0 4px 24px rgba(244, 63, 94, 0.08);
+}
