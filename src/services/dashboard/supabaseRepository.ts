@@ -65,7 +65,9 @@ export class SupabaseDashboardRepository implements IDashboardRepository {
               : "bg-navy-exec text-white",
           name: row.full_name,
           unit: row.unit_label,
-          campus: row.campus_code,
+          campus: (row.campus_code === "juliaca" || row.campus_code === "tarapoto"
+            ? row.campus_code
+            : "lima") as "lima" | "juliaca" | "tarapoto",
           funnels: ["all"] as DashboardFilters["funnel"][],
           activeLeads: row.active_leads,
           maxLeads: row.max_leads,

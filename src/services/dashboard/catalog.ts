@@ -255,6 +255,12 @@ export const FACULTY_OPTIONS: FilterOption<FacultyFilter>[] = [
     campuses: ["lima", "juliaca"],
   },
   {
+    value: "fat",
+    label: "FAT (Facultad de Teología)",
+    subtitle: "Teología y Estudios Pastorales",
+    campuses: ["lima"],
+  },
+  {
     value: "epg",
     label: "EPG (Escuela de Posgrado)",
     subtitle: "MBA, Maestrías y Doctorados",

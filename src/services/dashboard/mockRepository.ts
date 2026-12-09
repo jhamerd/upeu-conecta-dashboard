@@ -61,10 +61,11 @@ const CAMPUS_WEIGHTS: Record<CampusFilter, number> = {
 
 const FACULTY_WEIGHTS: Record<FacultyFilter, number> = {
   all: 1.0,
-  fia: 0.29,
-  fcs: 0.26,
-  fce: 0.21,
-  facihed: 0.11,
+  fia: 0.28,
+  fcs: 0.25,
+  fce: 0.2,
+  facihed: 0.1,
+  fat: 0.04,
   epg: 0.13,
 };
 

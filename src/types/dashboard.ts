@@ -45,7 +45,7 @@ export type OriginFilter =
 
 export type CampusFilter = "all" | "lima" | "juliaca" | "tarapoto";
 
-export type FacultyFilter = "all" | "fia" | "fcs" | "fce" | "facihed" | "epg";
+export type FacultyFilter = "all" | "fia" | "fcs" | "fce" | "facihed" | "fat" | "epg";
 
 export type CareerFilter =
   | "all"
