@@ -841,18 +841,42 @@ begin
   from jsonb_array_elements(v_evo_json) as elem;
 
   -- 5. Top 5 Motivos de Descarte
-  with grouped_discards as (
+  with discard_counts as (
     select
-      coalesce(nullif(trim(discard_reason), ''), 'Sin motivo especificado') as reason,
-      count(*)::integer as cnt,
-      row_number() over (order by count(*) desc) as rk
-    from public.crm_leads
-    where exit_status = 'descartado'
-      and (created_at at time zone 'America/Lima')::date between v_from and v_to
-      and (p_funnel = 'all' or funnel_code = p_funnel)
-      and (p_campus = 'all' or lower(coalesce(campus_code,'')) = lower(p_campus))
+      coalesce(nullif(trim(l.discard_reason), ''), 'Sin motivo especificado') as reason,
+      count(*)::integer as cnt
+    from public.crm_leads l
+    left join public.crm_advisors a on a.id = l.advisor_id
+    where l.exit_status = 'descartado'
+      and (l.created_at at time zone 'America/Lima')::date between v_from and v_to
+      and (p_funnel = 'all' or l.funnel_code = p_funnel)
+      and (
+        p_origin = 'all'
+        or (p_origin = 'pauta' and l.origin_type = 'pauta')
+        or (p_origin = 'organico' and l.origin_type = 'organico')
+        or (p_origin = 'pauta_meta' and (lower(coalesce(l.utm_source,'')) like '%meta%' or lower(coalesce(l.utm_source,'')) like '%fb%' or lower(coalesce(l.utm_source,'')) like '%ig%' or lower(coalesce(l.channel_name,'')) like '%meta%'))
+        or (p_origin = 'pauta_google' and (lower(coalesce(l.utm_source,'')) like '%google%' or lower(coalesce(l.channel_name,'')) like '%google%'))
+        or (p_origin = 'pauta_tiktok' and (lower(coalesce(l.utm_source,'')) like '%tiktok%' or lower(coalesce(l.channel_name,'')) like '%tiktok%'))
+        or (p_origin = 'organico_web_wa' and (lower(coalesce(l.channel_name,'')) like '%web%' or lower(coalesce(l.channel_name,'')) like '%whatsapp%'))
+        or (p_origin = 'organico_eventos_qr' and (lower(coalesce(l.channel_name,'')) like '%evento%' or lower(coalesce(l.channel_name,'')) like '%qr%'))
+        or (p_origin = 'organico_rrss' and lower(coalesce(l.channel_name,'')) like '%redes%')
+        or (p_origin = 'organico_campo' and (lower(coalesce(l.channel_name,'')) like '%campo%' or lower(coalesce(l.channel_name,'')) like '%colegio%'))
+      )
+      and (p_utm_campaigns is null or cardinality(p_utm_campaigns) = 0 or l.utm_campaign = any(p_utm_campaigns))
+      and (p_campus = 'all' or lower(coalesce(l.campus_code, '')) = lower(p_campus))
+      and (p_faculty = 'all' or lower(coalesce(l.faculty_code, '')) = lower(p_faculty))
+      and (p_career = 'all' or lower(coalesce(l.career_code, '')) = lower(p_career))
+      and (p_advisor = 'all' or lower(coalesce(a.code, '')) = lower(p_advisor) or lower(coalesce(l.advisor_email, '')) = lower(p_advisor))
     group by 1
+    order by cnt desc, reason asc
     limit 5
+  ),
+  ranked_discards as (
+    select
+      reason,
+      cnt,
+      row_number() over (order by cnt desc, reason asc)::integer as rk
+    from discard_counts
   )
   select coalesce(jsonb_agg(
     jsonb_build_object(
@@ -866,9 +890,11 @@ begin
     ) order by rk
   ), '[]'::jsonb)
   into v_discards_json
-  from grouped_discards;
+  from ranked_discards;
 
   -- 6. Embudo Dinámico (5 Macro-Fases en consolidado o etapas reales del embudo seleccionado)
+  --    IMPORTANTE: lag(...) over (...) se calcula en un CTE previo para evitar error PG 42803
+  --    ("aggregate function calls cannot contain window function calls").
   if p_funnel = 'all' then
     v_funnel_badge := '5 Macro-Fases';
     v_funnel_desc := 'Vista Consolidada homologada en vivo desde Supabase (UTC-5)';
@@ -882,35 +908,80 @@ begin
       select 4, '4. Pendiente Pago / Formulario Lamb', greatest(v_enrolled_count, v_admitted_count), '#F59E0B', '2.1d'
       union all
       select 5, '5. Inscrito / Ingresante', v_enrolled_count, '#10B981', '1.2d'
+    ),
+    macro_with_prev as (
+      select
+        ord,
+        nm,
+        cnt,
+        clr,
+        dy,
+        lag(cnt) over (order by ord) as prev_cnt
+      from macro
     )
-    select jsonb_agg(
+    select coalesce(jsonb_agg(
       jsonb_build_object(
         'id', 'all-stage-' || ord::text,
         'name', nm,
         'count', cnt,
-        'pctNumeric', coalesce(round(100.0 * cnt / nullif(v_total_leads, 0), 1), case when ord = 1 then 100 else 0 end),
-        'pct', coalesce(round(100.0 * cnt / nullif(v_total_leads, 0), 1), case when ord = 1 then 100 else 0 end)::text || '%',
+        'pctNumeric', case
+          when v_total_leads = 0 then case when ord = 1 then 100 else 0 end
+          else coalesce(round(100.0 * cnt / nullif(v_total_leads, 0), 1), 0)
+        end,
+        'pct', (case
+          when v_total_leads = 0 then case when ord = 1 then 100 else 0 end
+          else coalesce(round(100.0 * cnt / nullif(v_total_leads, 0), 1), 0)
+        end)::text || '%',
         'days', dy,
         'color', clr,
-        'stepConversionPct', coalesce(round(100.0 * cnt / nullif(lag(cnt) over (order by ord), 0), 1), 100)
+        'stepConversionPct', case
+          when prev_cnt is null then case when cnt > 0 then 100 else 0 end
+          when prev_cnt = 0 then 0
+          else coalesce(round(100.0 * cnt / nullif(prev_cnt, 0), 1), 0)
+        end
       ) order by ord
-    ) into v_funnel_stages_json
-    from macro;
+    ), '[]'::jsonb) into v_funnel_stages_json
+    from macro_with_prev;
   else
     v_funnel_badge := replace(initcap(replace(p_funnel, '_', ' ')), 'Ead', 'EAD');
     v_funnel_desc := 'Etapas en vivo registradas en Conecta CRM para ' || v_funnel_badge;
     with st as (
       select
-        stage_order,
-        coalesce(max(stage_name), max(stage_code)) as nm,
+        l.stage_order,
+        coalesce(max(l.stage_name), max(l.stage_code)) as nm,
         count(*)::integer as cnt,
-        coalesce(round(avg(days_in_stage), 1), 0) as avg_d
-      from public.crm_leads
-      where funnel_code = p_funnel
-        and (created_at at time zone 'America/Lima')::date between v_from and v_to
-        and (p_campus = 'all' or lower(coalesce(campus_code,'')) = lower(p_campus))
-      group by stage_order
-      order by stage_order
+        coalesce(round(avg(l.days_in_stage), 1), 0) as avg_d
+      from public.crm_leads l
+      left join public.crm_advisors a on a.id = l.advisor_id
+      where l.funnel_code = p_funnel
+        and (l.created_at at time zone 'America/Lima')::date between v_from and v_to
+        and (
+          p_origin = 'all'
+          or (p_origin = 'pauta' and l.origin_type = 'pauta')
+          or (p_origin = 'organico' and l.origin_type = 'organico')
+          or (p_origin = 'pauta_meta' and (lower(coalesce(l.utm_source,'')) like '%meta%' or lower(coalesce(l.utm_source,'')) like '%fb%' or lower(coalesce(l.utm_source,'')) like '%ig%' or lower(coalesce(l.channel_name,'')) like '%meta%'))
+          or (p_origin = 'pauta_google' and (lower(coalesce(l.utm_source,'')) like '%google%' or lower(coalesce(l.channel_name,'')) like '%google%'))
+          or (p_origin = 'pauta_tiktok' and (lower(coalesce(l.utm_source,'')) like '%tiktok%' or lower(coalesce(l.channel_name,'')) like '%tiktok%'))
+          or (p_origin = 'organico_web_wa' and (lower(coalesce(l.channel_name,'')) like '%web%' or lower(coalesce(l.channel_name,'')) like '%whatsapp%'))
+          or (p_origin = 'organico_eventos_qr' and (lower(coalesce(l.channel_name,'')) like '%evento%' or lower(coalesce(l.channel_name,'')) like '%qr%'))
+          or (p_origin = 'organico_rrss' and lower(coalesce(l.channel_name,'')) like '%redes%')
+          or (p_origin = 'organico_campo' and (lower(coalesce(l.channel_name,'')) like '%campo%' or lower(coalesce(l.channel_name,'')) like '%colegio%'))
+        )
+        and (p_utm_campaigns is null or cardinality(p_utm_campaigns) = 0 or l.utm_campaign = any(p_utm_campaigns))
+        and (p_campus = 'all' or lower(coalesce(l.campus_code, '')) = lower(p_campus))
+        and (p_faculty = 'all' or lower(coalesce(l.faculty_code, '')) = lower(p_faculty))
+        and (p_career = 'all' or lower(coalesce(l.career_code, '')) = lower(p_career))
+        and (p_advisor = 'all' or lower(coalesce(a.code, '')) = lower(p_advisor) or lower(coalesce(l.advisor_email, '')) = lower(p_advisor))
+      group by l.stage_order
+    ),
+    st_with_prev as (
+      select
+        stage_order,
+        nm,
+        cnt,
+        avg_d,
+        lag(cnt) over (order by stage_order) as prev_cnt
+      from st
     )
     select coalesce(jsonb_agg(
       jsonb_build_object(
@@ -927,10 +998,14 @@ begin
           when stage_order = 4 then '#F59E0B'
           else '#1E293B'
         end,
-        'stepConversionPct', coalesce(round(100.0 * cnt / nullif(lag(cnt) over (order by stage_order), 0), 1), 100)
+        'stepConversionPct', case
+          when prev_cnt is null then case when cnt > 0 then 100 else 0 end
+          when prev_cnt = 0 then 0
+          else coalesce(round(100.0 * cnt / nullif(prev_cnt, 0), 1), 0)
+        end
       ) order by stage_order
     ), '[]'::jsonb) into v_funnel_stages_json
-    from st;
+    from st_with_prev;
 
     if jsonb_array_length(v_funnel_stages_json) = 0 then
       v_funnel_stages_json := jsonb_build_array(
@@ -993,12 +1068,34 @@ begin
     where a.is_active = true
       and (p_campus = 'all' or lower(a.campus_code) = lower(p_campus))
       and (p_advisor = 'all' or lower(a.code) = lower(p_advisor))
-    group by a.id
+    group by
+      a.id,
+      a.code,
+      a.initials,
+      a.full_name,
+      a.unit_label,
+      a.campus_code,
+      a.max_leads,
+      a.active_leads,
+      a.avg_first_response_min,
+      a.cadence_compliance_pct,
+      a.conversion_pct
   ),
   adv_final as (
     select
-      *,
-      case when p_rebalanced then least(max_leads, round(avg(raw_active) over ())::integer) else raw_active end as eff_active
+      code,
+      initials,
+      full_name,
+      unit_label,
+      campus_code,
+      max_leads,
+      avg_resp,
+      cad_pct,
+      conv_pct,
+      case
+        when p_rebalanced then least(max_leads, coalesce(round(avg(raw_active) over ())::integer, 0))
+        else raw_active
+      end as eff_active
     from adv_stats
   )
   select

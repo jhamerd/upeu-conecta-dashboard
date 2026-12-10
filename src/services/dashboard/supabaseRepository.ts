@@ -1,16 +1,14 @@
 import { getSupabaseClient } from "@/lib/supabase/client";
 import type { DashboardFilters, DashboardSnapshot } from "@/types/dashboard";
-import { MockDashboardRepository } from "./mockRepository";
 import type { DashboardQueryOptions, IDashboardRepository } from "./types";
 
 /**
- * Supabase Repository implementation for UPeU Conecta CRM.
- * Sends exact `p_date_preset`, `p_date_from`, `p_date_to`, `p_compare_previous`
- * along with cascading funnel/traffic/academic/advisor dimensions to RPC.
+ * Production Supabase Repository for UPeU Conecta CRM.
+ * Calls `public.get_conecta_dashboard_snapshot` with an exact 1-to-1 parameter map
+ * matching `supabase/schema.sql`. Never silently falls back to mock data.
  */
 export class SupabaseDashboardRepository implements IDashboardRepository {
   readonly sourceName = "supabase" as const;
-  private readonly fallback = new MockDashboardRepository();
 
   async getSnapshot(
     filters: DashboardFilters,
@@ -18,84 +16,53 @@ export class SupabaseDashboardRepository implements IDashboardRepository {
   ): Promise<DashboardSnapshot> {
     const client = getSupabaseClient();
     if (!client) {
-      return this.fallback.getSnapshot(filters, options);
+      throw new Error(
+        "Supabase no está configurado. Verifica NEXT_PUBLIC_SUPABASE_URL y NEXT_PUBLIC_SUPABASE_ANON_KEY en .env.local."
+      );
     }
 
-    try {
-      const { data, error } = await client.rpc("get_conecta_dashboard_snapshot", {
-        p_date_preset: filters.datePreset,
-        p_date_from: filters.dateFrom,
-        p_date_to: filters.dateTo,
-        p_compare_previous: filters.comparePrevious,
-        p_funnel: filters.funnel,
-        p_origin: filters.origin,
-        p_utm_campaigns: filters.campaigns,
-        p_campus: filters.campus,
-        p_faculty: filters.faculty,
-        p_career: filters.career,
-        p_advisor: filters.advisor,
-        p_rebalanced: options.rebalanced,
-        p_shift_scenario: options.shiftScenario,
-      });
+    const rpcParams = {
+      p_date_preset: filters.datePreset,
+      p_date_from: filters.dateFrom,
+      p_date_to: filters.dateTo,
+      p_compare_previous: filters.comparePrevious,
+      p_funnel: filters.funnel,
+      p_origin: filters.origin,
+      p_utm_campaigns: filters.campaigns ?? [],
+      p_campus: filters.campus,
+      p_faculty: filters.faculty,
+      p_career: filters.career,
+      p_advisor: filters.advisor,
+      p_rebalanced: options.rebalanced,
+      p_shift_scenario: options.shiftScenario,
+    };
 
-      if (!error && data && typeof data === "object") {
-        const snapshot = data as unknown as DashboardSnapshot;
-        return {
-          ...snapshot,
-          source: "supabase",
-          lastUpdatedIso: new Date().toISOString(),
-        };
-      }
+    const { data, error } = await client.rpc(
+      "get_conecta_dashboard_snapshot",
+      rpcParams
+    );
 
-      const baseSnapshot = await this.fallback.getSnapshot(filters, options);
-      const { data: advisorRows } = await client
-        .from("crm_advisors")
-        .select("*")
-        .eq("is_active", true);
-
-      if (advisorRows && advisorRows.length > 0 && !options.rebalanced) {
-        const hydratedAdvisors = advisorRows.map((row) => ({
-          id: row.code as DashboardSnapshot["advisorRanking"][number]["id"],
-          initials: row.initials,
-          avatarCls:
-            row.active_leads > row.max_leads
-              ? "bg-coral-soft text-coral-text"
-              : row.active_leads < 32
-              ? "bg-emerald-soft text-emerald-text"
-              : "bg-navy-exec text-white",
-          name: row.full_name,
-          unit: row.unit_label,
-          campus: (row.campus_code === "juliaca" || row.campus_code === "tarapoto"
-            ? row.campus_code
-            : "lima") as "lima" | "juliaca" | "tarapoto",
-          funnels: ["all"] as DashboardFilters["funnel"][],
-          activeLeads: row.active_leads,
-          maxLeads: row.max_leads,
-          firstRespMin: Number(row.avg_first_response_min),
-          cadencePct: Number(row.cadence_compliance_pct),
-          conversionPct: Number(row.conversion_pct),
-          status: (row.active_leads > row.max_leads
-            ? "saturado"
-            : row.active_leads < 32
-            ? "disponible"
-            : "optima") as "saturado" | "disponible" | "optima",
-        }));
-
-        return {
-          ...baseSnapshot,
-          source: "supabase",
-          advisorRanking: hydratedAdvisors,
-          capacityControl: {
-            ...baseSnapshot.capacityControl,
-            advisors: hydratedAdvisors,
-          },
-        };
-      }
-
-      return { ...baseSnapshot, source: "supabase" };
-    } catch {
-      return this.fallback.getSnapshot(filters, options);
+    if (error) {
+      const codePart = error.code ? `[${error.code}] ` : "";
+      const detailPart = error.details ? ` — ${error.details}` : "";
+      const message = `Error en Supabase RPC get_conecta_dashboard_snapshot: ${codePart}${error.message}${detailPart}`;
+      console.error(message, { error, rpcParams });
+      throw new Error(message);
     }
+
+    if (!data || typeof data !== "object") {
+      const message =
+        "Supabase RPC get_conecta_dashboard_snapshot devolvió una respuesta vacía o inválida.";
+      console.error(message, { data, rpcParams });
+      throw new Error(message);
+    }
+
+    const snapshot = data as unknown as DashboardSnapshot;
+    return {
+      ...snapshot,
+      source: "supabase",
+      lastUpdatedIso: snapshot.lastUpdatedIso || new Date().toISOString(),
+    };
   }
 
   subscribeRealtime(onChange: () => void): () => void {

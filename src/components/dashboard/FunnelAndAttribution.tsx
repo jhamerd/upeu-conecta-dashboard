@@ -40,7 +40,7 @@ export function FunnelAndAttribution({
 
   const maxCount = Math.max(1, funnel.stages[0]?.count ?? 1);
 
-  const donutData = [
+  const rawDonutData = [
     {
       name: "Pauta Digital",
       value: channelAttribution.pautaLeads,
@@ -56,6 +56,19 @@ export function FunnelAndAttribution({
       color: "#10B981",
     },
   ].filter((d) => d.value > 0);
+
+  const donutData =
+    rawDonutData.length > 0
+      ? rawDonutData
+      : [
+          {
+            name: "Sin datos",
+            value: 1,
+            pct: 0,
+            conv: 0,
+            color: "#E2E8F0",
+          },
+        ];
 
   return (
     <section

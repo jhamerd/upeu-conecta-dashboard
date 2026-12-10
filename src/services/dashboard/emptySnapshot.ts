@@ -1,0 +1,130 @@
+import { diffDaysInclusive } from "@/lib/dateRange";
+import type { DashboardFilters, DashboardSnapshot } from "@/types/dashboard";
+
+/**
+ * Structural zeroed snapshot used ONLY as a safe render shell when a real
+ * Supabase RPC call fails (paired with a visible error banner — never demo/mock data).
+ */
+export function createEmptySnapshot(
+  filters: DashboardFilters,
+  source: "supabase" | "mock" = "supabase"
+): DashboardSnapshot {
+  const days = diffDaysInclusive(filters.dateFrom, filters.dateTo);
+  return {
+    source,
+    lastUpdatedIso: new Date().toISOString(),
+    selectedDaysCount: days,
+    evolutionTitle: "Evolución: Leads vs. Inscritos",
+    evolutionSubtitle: "Sin datos disponibles en la última consulta",
+    filters,
+    kpis: {
+      totalLeads: 0,
+      totalLeadsDelta: "0.0%",
+      pautaSharePct: 0,
+      organicoSharePct: 0,
+      leadsSparkline: [],
+      noaProfiledPct: 0,
+      noaProfiledDelta: "0.0%",
+      noaHotPct: 0,
+      noaWarmPct: 0,
+      noaColdPct: 0,
+      noaSparkline: [],
+      criticalQueueCount: 0,
+      criticalOver15mCount: 0,
+      criticalSparkline: [],
+      contactabilityPct: 0,
+      contactabilityDelta: "0.0%",
+      bidirectionalLeads: 0,
+      contactabilitySparkline: [],
+      finalConversionPct: 0,
+      finalConversionDelta: "0.0 pp",
+      enrolledCount: 0,
+      admittedCount: 0,
+      conversionSparkline: [],
+      teamSaturationPct: 0,
+      teamStatusLabel: "Sin datos",
+      saturatedAdvisorsCount: 0,
+    },
+    goalProgress: {
+      daysRemaining: 0,
+      globalCurrent: 0,
+      globalTarget: 0,
+      globalPct: 0,
+      campuses: [],
+    },
+    insights: [],
+    weeklyEvolution: [],
+    discardReasons: {
+      totalDiscards: 0,
+      items: [],
+    },
+    funnel: {
+      key: filters.funnel,
+      badge: "Sin datos",
+      desc: "Esperando respuesta válida desde Supabase RPC",
+      nextConv: 0,
+      discarded: 0,
+      stages: [],
+    },
+    channelAttribution: {
+      totalLeads: 0,
+      pautaLeads: 0,
+      pautaSharePct: 0,
+      pautaConversionPct: 0,
+      organicoLeads: 0,
+      organicoSharePct: 0,
+      organicoConversionPct: 0,
+      channels: [],
+    },
+    shiftResponse: {
+      targetMinutes: 15,
+      bars: [
+        { id: "manana", label: "Mañana", hours: "08–13h", minutes: 0, targetMinutes: 15, color: "#10B981", textColor: "#065F46" },
+        { id: "tarde", label: "Tarde", hours: "13–18h", minutes: 0, targetMinutes: 15, color: "#10B981", textColor: "#065F46" },
+        { id: "noche", label: "Noche", hours: "18–22h", minutes: 0, targetMinutes: 15, color: "#10B981", textColor: "#065F46" },
+      ],
+      leftFooterNote: "Sin registros de respuesta en el rango actual",
+      rightFooterAlert: "Esperando sincronización de datos",
+    },
+    advisorRanking: [],
+    academicExplorer: {
+      campus: [],
+      facultad: [],
+      carrera: [],
+    },
+    roiAndAttribution: {
+      globalRoas: 0,
+      estimatedReturnSoles: 0,
+      totalInvestmentSoles: 0,
+      investmentMixLabel: "Sin datos de campañas",
+      avgCacSoles: 0,
+      cacDeltaLabel: "Sin datos",
+      topRoasNote: "Sin datos",
+      aiAssistedPct: 0,
+      campaigns: [],
+      touchpointComparison: [],
+    },
+    capacityControl: {
+      avgLoadPerAdvisor: 0,
+      healthyRangeLabel: "Rango saludable: 35 – 45 activos",
+      slaCompliancePct: 0,
+      slaMetaLabel: "Meta gerencial: ≥ 85.0%",
+      cadenceCompliancePct: 0,
+      cadenceDeltaLabel: "Sin datos",
+      nightShiftGapLabel: "0 brecha",
+      nightShiftGapSub: "Sin datos de turnos",
+      nightShiftGapTone: "emerald",
+      saturatedCount: 0,
+      atRiskLeadsCount: 0,
+      poolCapacityPct: 0,
+      advisors: [],
+      activeAdvisorsToday: 0,
+      shifts: [],
+      aiRecommendation: {
+        projectedLift: "0%",
+        detailBefore: "Esperando datos desde Supabase para generar proyecciones de SLA de",
+        projectedSla: "—",
+      },
+    },
+  };
+}

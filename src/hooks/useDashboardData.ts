@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { getDashboardRepository } from "@/services/dashboard";
 import {
   createDefaultFilters,
@@ -12,15 +12,20 @@ import type {
   ShiftScenarioKey,
 } from "@/types/dashboard";
 
-export function useDashboardData(initialSnapshot: DashboardSnapshot) {
+export function useDashboardData(
+  initialSnapshot: DashboardSnapshot,
+  initialError: string | null = null
+) {
   const [filters, setFilters] = useState<DashboardFilters>(
     initialSnapshot.filters ?? createDefaultFilters()
   );
   const [rebalanced, setRebalanced] = useState<boolean>(false);
   const [shiftScenario, setShiftScenario] = useState<ShiftScenarioKey>("actual");
   const [snapshot, setSnapshot] = useState<DashboardSnapshot>(initialSnapshot);
+  const [error, setError] = useState<string | null>(initialError);
   const [isPending, startTransition] = useTransition();
   const [realtimePulse, setRealtimePulse] = useState<boolean>(false);
+  const isFirstMount = useRef<boolean>(true);
 
   const fetchSnapshot = useCallback(
     async (
@@ -28,22 +33,37 @@ export function useDashboardData(initialSnapshot: DashboardSnapshot) {
       nextRebalanced: boolean,
       nextScenario: ShiftScenarioKey
     ) => {
-      const repo = getDashboardRepository();
-      const fresh = await repo.getSnapshot(nextFilters, {
-        rebalanced: nextRebalanced,
-        shiftScenario: nextScenario,
-      });
-      startTransition(() => {
-        setSnapshot(fresh);
-      });
+      try {
+        const repo = getDashboardRepository();
+        const fresh = await repo.getSnapshot(nextFilters, {
+          rebalanced: nextRebalanced,
+          shiftScenario: nextScenario,
+        });
+        startTransition(() => {
+          setSnapshot(fresh);
+          setError(null);
+        });
+      } catch (err) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : "Error desconocido al consultar Supabase.";
+        startTransition(() => {
+          setError(message);
+        });
+      }
     },
     []
   );
 
-  // Refetch whenever filters, rebalance toggle, or shift scenario change
+  // Refetch whenever filters, rebalance toggle, or shift scenario change (skip redundant first mount if SSR succeeded)
   useEffect(() => {
+    if (isFirstMount.current) {
+      isFirstMount.current = false;
+      if (!initialError) return;
+    }
     void fetchSnapshot(filters, rebalanced, shiftScenario);
-  }, [filters, rebalanced, shiftScenario, fetchSnapshot]);
+  }, [filters, rebalanced, shiftScenario, fetchSnapshot, initialError]);
 
   // Subscribe to Supabase Realtime updates (decoupled through repository)
   useEffect(() => {
@@ -68,9 +88,14 @@ export function useDashboardData(initialSnapshot: DashboardSnapshot) {
     setRebalanced((prev) => !prev);
   }, []);
 
+  const retry = useCallback(() => {
+    void fetchSnapshot(filters, rebalanced, shiftScenario);
+  }, [fetchSnapshot, filters, rebalanced, shiftScenario]);
+
   return {
     filters,
     snapshot,
+    error,
     rebalanced,
     shiftScenario,
     isPending,
@@ -79,5 +104,6 @@ export function useDashboardData(initialSnapshot: DashboardSnapshot) {
     resetFilters,
     toggleRebalance,
     setShiftScenario,
+    retry,
   };
 }

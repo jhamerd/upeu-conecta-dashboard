@@ -197,7 +197,7 @@ export function ShiftsAdvisorsAcademic({
             <span>{shiftResponse.leftFooterNote}</span>
             <span
               className={`font-semibold ${
-                shiftResponse.bars[2].minutes <= 15
+                (shiftResponse.bars[2]?.minutes ?? 0) <= 15
                   ? "text-emerald-text"
                   : "text-coral-text"
               }`}

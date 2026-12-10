@@ -16,12 +16,17 @@ import { WeeklyEvolutionAndDiscards } from "./WeeklyEvolutionAndDiscards";
 
 interface DashboardClientProps {
   initialSnapshot: DashboardSnapshot;
+  initialError?: string | null;
 }
 
-export function DashboardClient({ initialSnapshot }: DashboardClientProps) {
+export function DashboardClient({
+  initialSnapshot,
+  initialError = null,
+}: DashboardClientProps) {
   const {
     filters,
     snapshot,
+    error,
     rebalanced,
     shiftScenario,
     isPending,
@@ -30,7 +35,8 @@ export function DashboardClient({ initialSnapshot }: DashboardClientProps) {
     resetFilters,
     toggleRebalance,
     setShiftScenario,
-  } = useDashboardData(initialSnapshot);
+    retry,
+  } = useDashboardData(initialSnapshot, initialError);
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -71,6 +77,44 @@ export function DashboardClient({ initialSnapshot }: DashboardClientProps) {
           isPending ? "opacity-85" : "opacity-100"
         }`}
       >
+        {/* Explicit Supabase Error Alert (zero silent mock fallback) */}
+        {error && (
+          <div
+            role="alert"
+            className="rounded-3xl bg-coral-soft border border-coral-alert/30 px-6 py-4 flex flex-wrap items-center justify-between gap-4 shadow-exec-coral"
+          >
+            <div className="flex items-start gap-3 min-w-0">
+              <span
+                className="material-symbols-outlined text-[20px] text-coral-alert shrink-0 mt-0.5"
+                aria-hidden="true"
+              >
+                error
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-coral-text uppercase tracking-wide">
+                  Error de consulta en Supabase (sin fallback demo)
+                </p>
+                <p className="text-xs text-coral-text/90 mt-0.5 break-words font-mono">
+                  {error}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={retry}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-coral-alert text-white text-xs font-semibold hover:opacity-95 transition cursor-pointer shrink-0"
+            >
+              <span
+                className="material-symbols-outlined text-[15px]"
+                aria-hidden="true"
+              >
+                refresh
+              </span>
+              Reintentar
+            </button>
+          </div>
+        )}
+
         {/* Bloque 1: 6 KPIs Ejecutivos con Micro-Gráficos */}
         <KpiGrid kpis={snapshot.kpis} />
 
