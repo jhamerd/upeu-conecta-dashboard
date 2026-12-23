@@ -5,6 +5,7 @@ import { useDashboardData } from "@/hooks/useDashboardData";
 import { buildExecutiveCsv } from "@/services/dashboard";
 import type { DashboardSnapshot, PautaDetailsData } from "@/types/dashboard";
 import { CapacityControlSection } from "./CapacityControlSection";
+import { DailyLeadsSection } from "./DailyLeadsSection";
 import { DashboardHeader } from "./DashboardHeader";
 import { FunnelAndAttribution } from "./FunnelAndAttribution";
 import { GoalProgressSection } from "./GoalProgressSection";
@@ -146,6 +147,17 @@ export function DashboardClient({
         {/* Bloque 1: 6 KPIs Ejecutivos con Micro-Gráficos */}
         <div id="sec-kpis" className="scroll-mt-44">
           <KpiGrid kpis={snapshot.kpis} />
+        </div>
+
+        {/* Bloque Diario: Ingresos por Día (Pregrado vs. EAD y Tipo de Campaña) */}
+        <div id="sec-daily-leads" className="scroll-mt-44">
+          <DailyLeadsSection
+            dailyBreakdown={pautaDetails.dailyBreakdown}
+            selectedFunnel={filters.funnel}
+            selectedCampaigns={filters.campaigns}
+            onSelectFunnel={(funnel) => updateFilters({ funnel })}
+            onToggleCampaign={handleToggleCampaign}
+          />
         </div>
 
         {/* Bloque Operativo Detallado: Campañas UTM, Escuelas, Search y Explorador de Leads Reales */}

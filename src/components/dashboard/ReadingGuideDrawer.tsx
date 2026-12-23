@@ -78,6 +78,29 @@ const GUIDE_SECTIONS: GuideItem[] = [
       "kpi leads noa ia temperatura caliente tibio frio cola critica sla 15m contactabilidad conversion lamb saturacion radial",
   },
   {
+    id: "leads-diarios",
+    sectionAnchor: "sec-daily-leads",
+    number: "02B",
+    title: "Leads Diarios: Pregrado vs. EAD y por Tipo de Campaña",
+    icon: "calendar_today",
+    summary:
+      "Controla el pulso diario exacto en hora Perú (-05) separando Pregrado Pauta Digital vs. Admisión EAD y el aporte de cada tipo de campaña.",
+    whatItMeasures: [
+      "Resumen Diario: total del último día con ingresos (y delta vs. día anterior), promedio diario, pico máximo y división Pregrado vs. EAD.",
+      "Gráfico de Barras Apiladas: alterna con 1 clic entre «Pregrado vs. EAD» y «Por Tipo de Campaña» (Meta Pregrado, Meta EAD y Google Search).",
+      "Campañas del día / Tabla día por día: haz clic en cualquier barra o fecha para ver exactamente qué campañas UTM trajeron los leads de ese día.",
+    ],
+    thresholds: [
+      { label: "Azul: Meta Pregrado", tone: "navy" },
+      { label: "Violeta: Meta EAD", tone: "noa" },
+      { label: "Verde: Google Search", tone: "emerald" },
+    ],
+    actionTip:
+      "Revisa cada mañana la barra del día anterior: si cae de golpe un tipo de campaña (ej. Meta Pregrado o Google Search), detectas el mismo día un problema de saldo, anuncio rechazado o webhook.",
+    keywords:
+      "diario dia leads pregrado ead tipo campaña meta search tabla diaria pulso hoy ayer",
+  },
+  {
     id: "detalle-pautas",
     sectionAnchor: "sec-pauta-details",
     number: "03",

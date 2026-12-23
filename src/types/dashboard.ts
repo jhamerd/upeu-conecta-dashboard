@@ -388,6 +388,29 @@ export interface PautaLeadDetailRow {
   createdAtIso: string;
 }
 
+export interface DailyCampaignCount {
+  utmCampaign: string;
+  platform: "Meta Ads" | "Google Ads" | "TikTok Ads" | "Otro";
+  funnelCode: string;
+  funnelLabel: string;
+  campaignType: "Meta Pregrado" | "Meta EAD" | "Google Search" | "Otro";
+  count: number;
+}
+
+export interface DailyLeadBreakdownRow {
+  dateIso: string; // YYYY-MM-DD in America/Lima (-05)
+  dateLabel: string; // e.g. "23 Dic"
+  weekdayLabel: string; // e.g. "Mié"
+  total: number;
+  pregrado: number;
+  ead: number;
+  metaPregrado: number;
+  metaEad: number;
+  googleSearch: number;
+  otherChannel: number;
+  campaigns: DailyCampaignCount[];
+}
+
 export interface PautaDetailsData {
   totalMatchedLeads: number;
   campaigns: PautaCampaignDetailRow[];
@@ -395,6 +418,7 @@ export interface PautaDetailsData {
   modalities: PautaModalityRow[];
   searchTerms: PautaSearchTermRow[];
   leads: PautaLeadDetailRow[];
+  dailyBreakdown: DailyLeadBreakdownRow[];
 }
 
 export interface DashboardSnapshot {

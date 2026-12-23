@@ -40,6 +40,7 @@ export default async function HomePage() {
           modalities: [],
           searchTerms: [],
           leads: [],
+          dailyBreakdown: [],
         }}
         initialError={errorMessage}
       />

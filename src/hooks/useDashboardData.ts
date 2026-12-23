@@ -24,6 +24,7 @@ const EMPTY_PAUTA_DETAILS: PautaDetailsData = {
   modalities: [],
   searchTerms: [],
   leads: [],
+  dailyBreakdown: [],
 };
 
 export function useDashboardData(

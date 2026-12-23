@@ -1,5 +1,7 @@
 import { getSupabaseClient } from "@/lib/supabase/client";
 import type {
+  DailyCampaignCount,
+  DailyLeadBreakdownRow,
   DashboardFilters,
   PautaCampaignDetailRow,
   PautaDetailsData,
@@ -86,6 +88,60 @@ export function invalidatePautaDetailsCache(): void {
   cachedWindowKey = null;
   cachedAtMs = 0;
   cachedRows = [];
+}
+
+const MONTHS_ES_SHORT = [
+  "Ene",
+  "Feb",
+  "Mar",
+  "Abr",
+  "May",
+  "Jun",
+  "Jul",
+  "Ago",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dic",
+];
+const WEEKDAYS_ES_SHORT = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+
+function toLimaDateKey(isoStr: string): string {
+  const dt = new Date(isoStr);
+  if (Number.isNaN(dt.getTime())) return isoStr.slice(0, 10);
+  // Shift to UTC-5 (America/Lima has no DST)
+  const limaMs = dt.getTime() - 5 * 60 * 60 * 1000;
+  const limaDt = new Date(limaMs);
+  const y = limaDt.getUTCFullYear();
+  const m = String(limaDt.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(limaDt.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function formatLimaDateParts(dateIso: string): {
+  dateLabel: string;
+  weekdayLabel: string;
+} {
+  const [yStr, mStr, dStr] = dateIso.split("-");
+  const y = Number(yStr);
+  const m = Number(mStr);
+  const d = Number(dStr);
+  const dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+  return {
+    dateLabel: `${String(d).padStart(2, "0")} ${MONTHS_ES_SHORT[(m - 1) % 12] ?? ""}`,
+    weekdayLabel: WEEKDAYS_ES_SHORT[dt.getUTCDay()] ?? "",
+  };
+}
+
+function inferCampaignType(
+  platform: "Meta Ads" | "Google Ads" | "TikTok Ads" | "Otro",
+  funnelCode: string
+): "Meta Pregrado" | "Meta EAD" | "Google Search" | "Otro" {
+  if (platform === "Google Ads") return "Google Search";
+  if (platform === "Meta Ads") {
+    return funnelCode === "ead" ? "Meta EAD" : "Meta Pregrado";
+  }
+  return "Otro";
 }
 
 function formatCampusLabel(code: string | null): string {
@@ -287,6 +343,20 @@ export async function fetchPautaDetails(
     string,
     { term: string; content: string | null; count: number; contacted: number }
   >();
+  const dailyMap = new Map<
+    string,
+    {
+      dateIso: string;
+      total: number;
+      pregrado: number;
+      ead: number;
+      metaPregrado: number;
+      metaEad: number;
+      googleSearch: number;
+      otherChannel: number;
+      campaignsMap: Map<string, DailyCampaignCount>;
+    }
+  >();
   const detailedLeads: PautaLeadDetailRow[] = [];
 
   for (const r of rows) {
@@ -364,6 +434,52 @@ export async function fetchPautaDetails(
       if (r.is_bidirectional) tm.contacted += 1;
     }
 
+    // Daily breakdown in America/Lima (-05)
+    const dayKey = toLimaDateKey(r.created_at);
+    let dayBucket = dailyMap.get(dayKey);
+    if (!dayBucket) {
+      dayBucket = {
+        dateIso: dayKey,
+        total: 0,
+        pregrado: 0,
+        ead: 0,
+        metaPregrado: 0,
+        metaEad: 0,
+        googleSearch: 0,
+        otherChannel: 0,
+        campaignsMap: new Map(),
+      };
+      dailyMap.set(dayKey, dayBucket);
+    }
+    dayBucket.total += 1;
+    if (r.funnel_code === "ead") {
+      dayBucket.ead += 1;
+    } else {
+      dayBucket.pregrado += 1;
+    }
+
+    const campType = inferCampaignType(platform, r.funnel_code);
+    if (campType === "Google Search") dayBucket.googleSearch += 1;
+    else if (campType === "Meta EAD") dayBucket.metaEad += 1;
+    else if (campType === "Meta Pregrado") dayBucket.metaPregrado += 1;
+    else dayBucket.otherChannel += 1;
+
+    const dayCampKey = `${utmKey}|${r.funnel_code}|${platform}`;
+    const existingDayCamp = dayBucket.campaignsMap.get(dayCampKey);
+    if (existingDayCamp) {
+      existingDayCamp.count += 1;
+    } else {
+      dayBucket.campaignsMap.set(dayCampKey, {
+        utmCampaign: utmKey,
+        platform,
+        funnelCode: r.funnel_code,
+        funnelLabel:
+          r.funnel_code === "ead" ? "Admisión EAD" : "Pregrado Pauta Digital",
+        campaignType: campType,
+        count: 1,
+      });
+    }
+
     detailedLeads.push({
       id: r.id,
       conectaLeadId: r.conecta_lead_id,
@@ -420,6 +536,27 @@ export async function fetchPautaDetails(
     (a, b) => b.count - a.count
   );
 
+  const dailyBreakdown: DailyLeadBreakdownRow[] = Array.from(dailyMap.values())
+    .sort((a, b) => a.dateIso.localeCompare(b.dateIso))
+    .map((d) => {
+      const { dateLabel, weekdayLabel } = formatLimaDateParts(d.dateIso);
+      return {
+        dateIso: d.dateIso,
+        dateLabel,
+        weekdayLabel,
+        total: d.total,
+        pregrado: d.pregrado,
+        ead: d.ead,
+        metaPregrado: d.metaPregrado,
+        metaEad: d.metaEad,
+        googleSearch: d.googleSearch,
+        otherChannel: d.otherChannel,
+        campaigns: Array.from(d.campaignsMap.values()).sort(
+          (a, b) => b.count - a.count
+        ),
+      };
+    });
+
   return {
     totalMatchedLeads: rows.length,
     campaigns,
@@ -427,5 +564,6 @@ export async function fetchPautaDetails(
     modalities,
     searchTerms,
     leads: detailedLeads,
+    dailyBreakdown,
   };
 }
