@@ -47,37 +47,9 @@ export type CampusFilter = "all" | "lima" | "juliaca" | "tarapoto";
 
 export type FacultyFilter = "all" | "fia" | "fcs" | "fce" | "facihed" | "fat" | "epg";
 
-export type CareerFilter =
-  | "all"
-  | "sistemas"
-  | "civil"
-  | "arquitectura"
-  | "ambiental"
-  | "alimentos"
-  | "medicina"
-  | "enfermeria"
-  | "psicologia"
-  | "nutricion"
-  | "admin"
-  | "contabilidad"
-  | "marketing"
-  | "educacion"
-  | "comunicacion"
-  | "mba_gestion"
-  | "maestria_salud"
-  | "maestria_educacion"
-  | "doctorado_admin";
+export type CareerFilter = string;
 
-export type AdvisorFilter =
-  | "all"
-  | "valeria"
-  | "carlos"
-  | "lucia"
-  | "diego"
-  | "sofia"
-  | "andres"
-  | "camila"
-  | "jorge";
+export type AdvisorFilter = string;
 
 export type AcademicTabKey = "campus" | "facultad" | "carrera";
 
@@ -354,6 +326,75 @@ export interface CapacityControlData {
     detailBefore: string;
     projectedSla: string;
   };
+}
+
+export interface PautaCampaignDetailRow {
+  utmCampaign: string;
+  platform: "Meta Ads" | "Google Ads" | "TikTok Ads" | "Otro";
+  funnelLabel: string;
+  sourceTag: string;
+  totalLeads: number;
+  unmanaged: number;
+  contacted: number;
+  interested: number;
+  enrolled: number;
+  discarded: number;
+  contactabilityPct: number;
+}
+
+export interface PautaSchoolBreakdownRow {
+  careerCode: string;
+  label: string;
+  facultyCode: string | null;
+  totalLeads: number;
+  contacted: number;
+  enrolled: number;
+  contactabilityPct: number;
+}
+
+export interface PautaModalityRow {
+  modality: string;
+  count: number;
+  pct: number;
+}
+
+export interface PautaSearchTermRow {
+  term: string;
+  content: string | null;
+  count: number;
+  contacted: number;
+}
+
+export interface PautaLeadDetailRow {
+  id: string;
+  conectaLeadId: string;
+  fullName: string;
+  phone: string;
+  schoolLabel: string;
+  modality: string | null;
+  campusLabel: string;
+  funnelName: string;
+  stageName: string;
+  stageOrder: number;
+  exitStatus: string;
+  opportunitiesRaw: string;
+  advisorName: string;
+  utmCampaign: string | null;
+  utmSource: string | null;
+  utmMedium: string | null;
+  utmContent: string | null;
+  utmTerm: string | null;
+  sourceFile: string | null;
+  createdAtIso: string;
+}
+
+export interface PautaDetailsData {
+  totalMatchedLeads: number;
+  campaigns: PautaCampaignDetailRow[];
+  schools: PautaSchoolBreakdownRow[];
+  modalities: PautaModalityRow[];
+  searchTerms: PautaSearchTermRow[];
+  leads: PautaLeadDetailRow[];
 }
 
 export interface DashboardSnapshot {

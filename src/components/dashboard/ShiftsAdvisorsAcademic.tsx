@@ -54,6 +54,17 @@ const ACADEMIC_TABS: { key: AcademicTabKey; label: string }[] = [
   { key: "carrera", label: "Por Carrera" },
 ];
 
+function formatMinutesShort(minutes: number): string {
+  if (!minutes || minutes <= 0) return "—";
+  if (minutes < 60) return `${Math.round(minutes)}m`;
+  const hrs = Math.floor(minutes / 60);
+  const mins = Math.round(minutes % 60);
+  if (hrs < 24) return mins > 0 ? `${hrs}h ${mins}m` : `${hrs}h`;
+  const days = Math.floor(hrs / 24);
+  const remHrs = hrs % 24;
+  return remHrs > 0 ? `${days}d ${remHrs}h` : `${days}d`;
+}
+
 export function ShiftsAdvisorsAcademic({
   shiftResponse,
   advisorRanking,
@@ -129,7 +140,7 @@ export function ShiftsAdvisorsAcademic({
                   }}
                 />
                 <YAxis
-                  domain={[0, 44]}
+                  domain={[0, (dataMax: number) => Math.max(20, Math.ceil(dataMax * 1.25))]}
                   axisLine={false}
                   tickLine={false}
                   hide
@@ -181,7 +192,7 @@ export function ShiftsAdvisorsAcademic({
                   <LabelList
                     dataKey="minutes"
                     position="top"
-                    formatter={(v: number) => `${v} min`}
+                    formatter={(v: number) => formatMinutesShort(v)}
                     style={{
                       fontSize: 12,
                       fontWeight: 800,
@@ -226,7 +237,7 @@ export function ShiftsAdvisorsAcademic({
             </span>
           </div>
 
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3 max-h-[360px] overflow-y-auto pr-1">
             {advisorRanking.map((adv) => {
               const badge = STATUS_BADGE[adv.status];
               const isSelected = selectedAdvisor === adv.id;
@@ -237,7 +248,7 @@ export function ShiftsAdvisorsAcademic({
                   onClick={() =>
                     onSelectAdvisor(isSelected ? "all" : adv.id)
                   }
-                  className={`rounded-2xl bg-canvas p-3.5 flex items-center justify-between gap-3 text-left transition cursor-pointer ${
+                  className={`rounded-2xl bg-canvas p-3.5 flex items-center justify-between gap-3 text-left transition cursor-pointer shrink-0 ${
                     isSelected
                       ? "ring-2 ring-navy-exec/80"
                       : "hover:ring-2 hover:ring-navy-exec/15"
@@ -254,8 +265,9 @@ export function ShiftsAdvisorsAcademic({
                         {adv.name}
                       </p>
                       <p className="text-[11px] text-slate-muted tabular-nums truncate">
-                        {adv.activeLeads} activos · 1ra resp: {adv.firstRespMin}
-                        m · 24/36/72h: {adv.cadencePct}%
+                        {adv.activeLeads} activos · 1ra resp:{" "}
+                        {formatMinutesShort(adv.firstRespMin)} · 24/36/72h:{" "}
+                        {adv.cadencePct}%
                       </p>
                     </div>
                   </div>

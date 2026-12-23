@@ -2,6 +2,7 @@ import { DashboardClient } from "@/components/dashboard/DashboardClient";
 import { getDashboardRepository } from "@/services/dashboard";
 import { createDefaultFilters } from "@/services/dashboard/catalog";
 import { createEmptySnapshot } from "@/services/dashboard/emptySnapshot";
+import { fetchPautaDetails } from "@/services/dashboard/pautaDetailsService";
 
 export const dynamic = "force-dynamic";
 
@@ -10,12 +11,19 @@ export default async function HomePage() {
   const repository = getDashboardRepository();
 
   try {
+    // Sequential execution avoids competing against Supabase anon 3s timeout on cold SSR start
     const initialSnapshot = await repository.getSnapshot(defaultFilters, {
       rebalanced: false,
       shiftScenario: "actual",
     });
+    const initialPautaDetails = await fetchPautaDetails(defaultFilters);
+
     return (
-      <DashboardClient initialSnapshot={initialSnapshot} initialError={null} />
+      <DashboardClient
+        initialSnapshot={initialSnapshot}
+        initialPautaDetails={initialPautaDetails}
+        initialError={null}
+      />
     );
   } catch (err) {
     const errorMessage =
@@ -25,6 +33,14 @@ export default async function HomePage() {
     return (
       <DashboardClient
         initialSnapshot={createEmptySnapshot(defaultFilters, repository.sourceName)}
+        initialPautaDetails={{
+          totalMatchedLeads: 0,
+          campaigns: [],
+          schools: [],
+          modalities: [],
+          searchTerms: [],
+          leads: [],
+        }}
         initialError={errorMessage}
       />
     );

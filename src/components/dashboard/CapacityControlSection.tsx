@@ -174,7 +174,7 @@ export function CapacityControlSection({
             </button>
           </div>
 
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3 max-h-[400px] overflow-y-auto pr-1">
             {capacity.advisors.map((a) => {
               const pct = Math.min(100, Math.round((a.activeLeads / a.maxLeads) * 100));
               const over = a.activeLeads > a.maxLeads;

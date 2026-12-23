@@ -6,14 +6,29 @@ import {
   createDefaultFilters,
   resolveCascadingFilters,
 } from "@/services/dashboard/catalog";
+import {
+  fetchPautaDetails,
+  invalidatePautaDetailsCache,
+} from "@/services/dashboard/pautaDetailsService";
 import type {
   DashboardFilters,
   DashboardSnapshot,
+  PautaDetailsData,
   ShiftScenarioKey,
 } from "@/types/dashboard";
 
+const EMPTY_PAUTA_DETAILS: PautaDetailsData = {
+  totalMatchedLeads: 0,
+  campaigns: [],
+  schools: [],
+  modalities: [],
+  searchTerms: [],
+  leads: [],
+};
+
 export function useDashboardData(
   initialSnapshot: DashboardSnapshot,
+  initialPautaDetails: PautaDetailsData = EMPTY_PAUTA_DETAILS,
   initialError: string | null = null
 ) {
   const [filters, setFilters] = useState<DashboardFilters>(
@@ -22,28 +37,46 @@ export function useDashboardData(
   const [rebalanced, setRebalanced] = useState<boolean>(false);
   const [shiftScenario, setShiftScenario] = useState<ShiftScenarioKey>("actual");
   const [snapshot, setSnapshot] = useState<DashboardSnapshot>(initialSnapshot);
+  const [pautaDetails, setPautaDetails] =
+    useState<PautaDetailsData>(initialPautaDetails);
   const [error, setError] = useState<string | null>(initialError);
   const [isPending, startTransition] = useTransition();
   const [realtimePulse, setRealtimePulse] = useState<boolean>(false);
   const isFirstMount = useRef<boolean>(true);
+  const requestSeqRef = useRef<number>(0);
 
   const fetchSnapshot = useCallback(
     async (
       nextFilters: DashboardFilters,
       nextRebalanced: boolean,
-      nextScenario: ShiftScenarioKey
+      nextScenario: ShiftScenarioKey,
+      bustCache = false
     ) => {
+      const reqId = ++requestSeqRef.current;
+      if (bustCache) invalidatePautaDetailsCache();
+
       try {
         const repo = getDashboardRepository();
+        // Run RPC first (no DB contention), then projected detail query (cached in-memory for 60s)
         const fresh = await repo.getSnapshot(nextFilters, {
           rebalanced: nextRebalanced,
           shiftScenario: nextScenario,
         });
+        if (reqId !== requestSeqRef.current) return;
+
         startTransition(() => {
           setSnapshot(fresh);
           setError(null);
         });
+
+        const freshDetails = await fetchPautaDetails(nextFilters);
+        if (reqId !== requestSeqRef.current) return;
+
+        startTransition(() => {
+          setPautaDetails(freshDetails);
+        });
       } catch (err) {
+        if (reqId !== requestSeqRef.current) return;
         const message =
           err instanceof Error
             ? err.message
@@ -56,7 +89,6 @@ export function useDashboardData(
     []
   );
 
-  // Refetch whenever filters, rebalance toggle, or shift scenario change (skip redundant first mount if SSR succeeded)
   useEffect(() => {
     if (isFirstMount.current) {
       isFirstMount.current = false;
@@ -65,12 +97,11 @@ export function useDashboardData(
     void fetchSnapshot(filters, rebalanced, shiftScenario);
   }, [filters, rebalanced, shiftScenario, fetchSnapshot, initialError]);
 
-  // Subscribe to Supabase Realtime updates (decoupled through repository)
   useEffect(() => {
     const repo = getDashboardRepository();
     const unsubscribe = repo.subscribeRealtime(() => {
       setRealtimePulse(true);
-      void fetchSnapshot(filters, rebalanced, shiftScenario);
+      void fetchSnapshot(filters, rebalanced, shiftScenario, true);
       setTimeout(() => setRealtimePulse(false), 1800);
     });
     return unsubscribe;
@@ -89,12 +120,13 @@ export function useDashboardData(
   }, []);
 
   const retry = useCallback(() => {
-    void fetchSnapshot(filters, rebalanced, shiftScenario);
+    void fetchSnapshot(filters, rebalanced, shiftScenario, true);
   }, [fetchSnapshot, filters, rebalanced, shiftScenario]);
 
   return {
     filters,
     snapshot,
+    pautaDetails,
     error,
     rebalanced,
     shiftScenario,

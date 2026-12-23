@@ -271,7 +271,7 @@ begin
        or new.first_managed_at is distinct from old.first_managed_at
        or new.first_response_minutes is null then
       new.first_response_minutes := round(
-        greatest(0, extract(epoch from (new.first_managed_at - coalesce(new.created_at, now()))) / 60.0)::numeric,
+        least(99999.0, greatest(0, extract(epoch from (new.first_managed_at - coalesce(new.created_at, now()))) / 60.0))::numeric,
         1
       );
     end if;
@@ -496,6 +496,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = public
+set statement_timeout = '15s'
 as $$
 declare
   v_today_lima date := (now() at time zone 'America/Lima')::date;
@@ -504,6 +505,10 @@ declare
   v_days integer;
   v_prev_from date;
   v_prev_to date;
+  v_from_ts timestamptz;
+  v_to_ts timestamptz;
+  v_prev_from_ts timestamptz;
+  v_prev_to_ts timestamptz;
 
   -- KPIs actuales
   v_total_leads integer := 0;
@@ -602,19 +607,24 @@ begin
   v_days := greatest(1, (v_to - v_from) + 1);
   v_prev_to := v_from - 1;
   v_prev_from := v_prev_to - (v_days - 1);
+  -- Rango SARGable en America/Lima para aprovechar índice B-tree en created_at
+  v_from_ts := (v_from::text || ' 00:00:00 America/Lima')::timestamptz;
+  v_to_ts := ((v_to + 1)::text || ' 00:00:00 America/Lima')::timestamptz;
+  v_prev_from_ts := (v_prev_from::text || ' 00:00:00 America/Lima')::timestamptz;
+  v_prev_to_ts := ((v_prev_to + 1)::text || ' 00:00:00 America/Lima')::timestamptz;
 
   -- 1. Agregaciones principales sobre leads filtrados (periodo actual)
   with base_leads as (
     select l.*, a.code as advisor_code
     from public.crm_leads l
     left join public.crm_advisors a on a.id = l.advisor_id
-    where (l.created_at at time zone 'America/Lima')::date between v_from and v_to
+    where l.created_at >= v_from_ts and l.created_at < v_to_ts
       and (p_funnel = 'all' or l.funnel_code = p_funnel)
       and (
         p_origin = 'all'
         or (p_origin = 'pauta' and l.origin_type = 'pauta')
         or (p_origin = 'organico' and l.origin_type = 'organico')
-        or (p_origin = 'pauta_meta' and (lower(coalesce(l.utm_source,'')) like '%meta%' or lower(coalesce(l.utm_source,'')) like '%fb%' or lower(coalesce(l.utm_source,'')) like '%ig%' or lower(coalesce(l.channel_name,'')) like '%meta%'))
+        or (p_origin = 'pauta_meta' and (lower(coalesce(l.utm_source,'')) like '%facebook%' or lower(coalesce(l.utm_source,'')) like '%meta%' or lower(coalesce(l.utm_source,'')) like '%fb%' or lower(coalesce(l.utm_source,'')) like '%ig%' or lower(coalesce(l.channel_name,'')) like '%meta%'))
         or (p_origin = 'pauta_google' and (lower(coalesce(l.utm_source,'')) like '%google%' or lower(coalesce(l.channel_name,'')) like '%google%'))
         or (p_origin = 'pauta_tiktok' and (lower(coalesce(l.utm_source,'')) like '%tiktok%' or lower(coalesce(l.channel_name,'')) like '%tiktok%'))
         or (p_origin = 'organico_web_wa' and (lower(coalesce(l.channel_name,'')) like '%web%' or lower(coalesce(l.channel_name,'')) like '%whatsapp%'))
@@ -706,7 +716,7 @@ begin
       coalesce(round(100.0 * count(*) filter (where is_enrolled) / nullif(count(*), 0), 1), 0)
     into v_prev_total_leads, v_prev_noa_pct, v_prev_contactability_pct, v_prev_final_conv_pct
     from public.crm_leads l
-    where (l.created_at at time zone 'America/Lima')::date between v_prev_from and v_prev_to
+    where l.created_at >= v_prev_from_ts and l.created_at < v_prev_to_ts
       and (p_funnel = 'all' or l.funnel_code = p_funnel)
       and (p_campus = 'all' or lower(coalesce(l.campus_code, '')) = lower(p_campus));
 
@@ -749,7 +759,7 @@ begin
     select lower(campus_code) as campus_code, count(*)::integer as cnt
     from public.crm_leads
     where is_enrolled = true
-      and (created_at at time zone 'America/Lima')::date between v_from and v_to
+      and created_at >= v_from_ts and created_at < v_to_ts
       and (p_funnel = 'all' or funnel_code = p_funnel)
     group by lower(campus_code)
   ) c_enr on c_enr.campus_code = lower(g.campus_code)
@@ -802,7 +812,7 @@ begin
         count(*)::integer as l_cnt,
         count(*) filter (where is_enrolled)::integer as e_cnt
       from public.crm_leads
-      where (created_at at time zone 'America/Lima')::date between v_from and v_to
+      where created_at >= v_from_ts and created_at < v_to_ts
         and (p_funnel = 'all' or funnel_code = p_funnel)
         and (p_campus = 'all' or lower(coalesce(campus_code,'')) = lower(p_campus))
       group by 1
@@ -826,7 +836,7 @@ begin
         count(*)::integer as l_cnt,
         count(*) filter (where is_enrolled)::integer as e_cnt
       from public.crm_leads
-      where (created_at at time zone 'America/Lima')::date between v_from and v_to
+      where created_at >= v_from_ts and created_at < v_to_ts
         and (p_funnel = 'all' or funnel_code = p_funnel)
         and (p_campus = 'all' or lower(coalesce(campus_code,'')) = lower(p_campus))
       group by 1
@@ -848,7 +858,7 @@ begin
     from public.crm_leads l
     left join public.crm_advisors a on a.id = l.advisor_id
     where l.exit_status = 'descartado'
-      and (l.created_at at time zone 'America/Lima')::date between v_from and v_to
+      and l.created_at >= v_from_ts and l.created_at < v_to_ts
       and (p_funnel = 'all' or l.funnel_code = p_funnel)
       and (
         p_origin = 'all'
@@ -954,7 +964,7 @@ begin
       from public.crm_leads l
       left join public.crm_advisors a on a.id = l.advisor_id
       where l.funnel_code = p_funnel
-        and (l.created_at at time zone 'America/Lima')::date between v_from and v_to
+        and l.created_at >= v_from_ts and l.created_at < v_to_ts
         and (
           p_origin = 'all'
           or (p_origin = 'pauta' and l.origin_type = 'pauta')
@@ -1024,7 +1034,7 @@ begin
       count(*)::integer as l_cnt,
       coalesce(round(100.0 * count(*) filter (where is_enrolled) / nullif(count(*), 0), 1), 0) as conv_pct
     from public.crm_leads
-    where (created_at at time zone 'America/Lima')::date between v_from and v_to
+    where created_at >= v_from_ts and created_at < v_to_ts
       and (p_funnel = 'all' or funnel_code = p_funnel)
       and (p_campus = 'all' or lower(coalesce(campus_code,'')) = lower(p_campus))
     group by 1, 2
@@ -1063,7 +1073,7 @@ begin
     from public.crm_advisors a
     left join public.crm_leads l
       on l.advisor_id = a.id
-      and (l.created_at at time zone 'America/Lima')::date between v_from and v_to
+      and l.created_at >= v_from_ts and l.created_at < v_to_ts
       and (p_funnel = 'all' or l.funnel_code = p_funnel)
     where a.is_active = true
       and (p_campus = 'all' or lower(a.campus_code) = lower(p_campus))
@@ -1158,7 +1168,7 @@ begin
       count(*) filter (where origin_type <> 'pauta')::integer as org_cnt,
       count(*) filter (where is_enrolled)::integer as enr_cnt
     from public.crm_leads
-    where (created_at at time zone 'America/Lima')::date between v_from and v_to
+    where created_at >= v_from_ts and created_at < v_to_ts
       and (p_funnel = 'all' or funnel_code = p_funnel)
     group by 1
   ) l on l.cc = lower(g.campus_code)
@@ -1183,7 +1193,7 @@ begin
       count(*) filter (where origin_type <> 'pauta')::integer as org_cnt,
       count(*) filter (where is_enrolled)::integer as enr_cnt
     from public.crm_leads
-    where (created_at at time zone 'America/Lima')::date between v_from and v_to
+    where created_at >= v_from_ts and created_at < v_to_ts
       and (p_funnel = 'all' or funnel_code = p_funnel)
     group by 1
     order by (count(*)) desc
@@ -1208,7 +1218,7 @@ begin
       count(*) filter (where origin_type <> 'pauta')::integer as org_cnt,
       count(*) filter (where is_enrolled)::integer as enr_cnt
     from public.crm_leads
-    where (created_at at time zone 'America/Lima')::date between v_from and v_to
+    where created_at >= v_from_ts and created_at < v_to_ts
       and (p_funnel = 'all' or funnel_code = p_funnel)
     group by 1
     order by (count(*)) desc
@@ -1242,7 +1252,7 @@ begin
   left join (
     select utm_campaign, count(*)::integer as l_cnt, count(*) filter (where is_enrolled)::integer as e_cnt
     from public.crm_leads
-    where (created_at at time zone 'America/Lima')::date between v_from and v_to
+    where created_at >= v_from_ts and created_at < v_to_ts
     group by utm_campaign
   ) cl on cl.utm_campaign = c.utm_campaign
   where c.is_active = true

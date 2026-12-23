@@ -5,7 +5,8 @@ import type { DashboardQueryOptions, IDashboardRepository } from "./types";
 /**
  * Production Supabase Repository for UPeU Conecta CRM.
  * Calls `public.get_conecta_dashboard_snapshot` with an exact 1-to-1 parameter map
- * matching `supabase/schema.sql`. Never silently falls back to mock data.
+ * matching `supabase/schema.sql`. Retries once on transient Postgres 57014 timeout
+ * and NEVER silently falls back to mock data.
  */
 export class SupabaseDashboardRepository implements IDashboardRepository {
   readonly sourceName = "supabase" as const;
@@ -37,10 +38,15 @@ export class SupabaseDashboardRepository implements IDashboardRepository {
       p_shift_scenario: options.shiftScenario,
     };
 
-    const { data, error } = await client.rpc(
-      "get_conecta_dashboard_snapshot",
-      rpcParams
-    );
+    let result = await client.rpc("get_conecta_dashboard_snapshot", rpcParams);
+
+    // Retry once on transient Postgres 57014 statement timeout (e.g. cold cache)
+    if (result.error && result.error.code === "57014") {
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      result = await client.rpc("get_conecta_dashboard_snapshot", rpcParams);
+    }
+
+    const { data, error } = result;
 
     if (error) {
       const codePart = error.code ? `[${error.code}] ` : "";

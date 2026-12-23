@@ -3,12 +3,13 @@
 import { useState } from "react";
 import { useDashboardData } from "@/hooks/useDashboardData";
 import { buildExecutiveCsv } from "@/services/dashboard";
-import type { DashboardSnapshot } from "@/types/dashboard";
+import type { DashboardSnapshot, PautaDetailsData } from "@/types/dashboard";
 import { CapacityControlSection } from "./CapacityControlSection";
 import { DashboardHeader } from "./DashboardHeader";
 import { FunnelAndAttribution } from "./FunnelAndAttribution";
 import { GoalProgressSection } from "./GoalProgressSection";
 import { KpiGrid } from "./KpiGrid";
+import { PautaDetailsSection } from "./PautaDetailsSection";
 import { RoiAndAttributionSection } from "./RoiAndAttributionSection";
 import { ShiftsAdvisorsAcademic } from "./ShiftsAdvisorsAcademic";
 import { StrategicInsightsSection } from "./StrategicInsightsSection";
@@ -16,16 +17,19 @@ import { WeeklyEvolutionAndDiscards } from "./WeeklyEvolutionAndDiscards";
 
 interface DashboardClientProps {
   initialSnapshot: DashboardSnapshot;
+  initialPautaDetails: PautaDetailsData;
   initialError?: string | null;
 }
 
 export function DashboardClient({
   initialSnapshot,
+  initialPautaDetails,
   initialError = null,
 }: DashboardClientProps) {
   const {
     filters,
     snapshot,
+    pautaDetails,
     error,
     rebalanced,
     shiftScenario,
@@ -36,7 +40,7 @@ export function DashboardClient({
     toggleRebalance,
     setShiftScenario,
     retry,
-  } = useDashboardData(initialSnapshot, initialError);
+  } = useDashboardData(initialSnapshot, initialPautaDetails, initialError);
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -58,6 +62,14 @@ export function DashboardClient({
 
     setToastMessage("Reporte ejecutivo CSV exportado con los filtros activos.");
     setTimeout(() => setToastMessage(null), 3200);
+  };
+
+  const handleToggleCampaign = (utmCampaign: string) => {
+    const exists = filters.campaigns.includes(utmCampaign);
+    const nextCampaigns = exists
+      ? filters.campaigns.filter((c) => c !== utmCampaign)
+      : [...filters.campaigns, utmCampaign];
+    updateFilters({ campaigns: nextCampaigns });
   };
 
   return (
@@ -118,6 +130,15 @@ export function DashboardClient({
         {/* Bloque 1: 6 KPIs Ejecutivos con Micro-Gráficos */}
         <KpiGrid kpis={snapshot.kpis} />
 
+        {/* Bloque Operativo Detallado: Campañas UTM, Escuelas, Search y Explorador de Leads Reales */}
+        <PautaDetailsSection
+          details={pautaDetails}
+          selectedCampaigns={filters.campaigns}
+          selectedCareer={filters.career}
+          onToggleCampaign={handleToggleCampaign}
+          onSelectCareer={(career) => updateFilters({ career })}
+        />
+
         {/* Bloque Gerencial 1: Avance hacia la Meta de Inscritos */}
         <GoalProgressSection
           goalProgress={snapshot.goalProgress}
@@ -153,9 +174,12 @@ export function DashboardClient({
           academicExplorer={snapshot.academicExplorer}
         />
 
-        {/* Bloque 5: ROI de Campañas y Atribución Multicanal */}
+        {/* Bloque 5: Inversión Meta Ads Manager y Eficiencia de Pauta */}
         <RoiAndAttributionSection
           roiAndAttribution={snapshot.roiAndAttribution}
+          filters={filters}
+          pautaDetails={pautaDetails}
+          onToggleCampaign={handleToggleCampaign}
         />
 
         {/* Bloque 6: Centro de Control de Desempeño y Planificación de Capacidad */}

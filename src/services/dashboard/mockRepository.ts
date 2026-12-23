@@ -6,13 +6,11 @@ import {
 import type {
   AcademicExplorerItem,
   AcademicTabKey,
-  AdvisorFilter,
   AdvisorPerformanceItem,
   AttributionComparisonItem,
   CampaignRoiItem,
   CampusFilter,
   CampusGoalItem,
-  CareerFilter,
   ChannelBreakdownItem,
   DashboardFilters,
   DashboardSnapshot,
@@ -69,7 +67,7 @@ const FACULTY_WEIGHTS: Record<FacultyFilter, number> = {
   epg: 0.13,
 };
 
-const CAREER_WEIGHTS: Record<CareerFilter, number> = {
+const CAREER_WEIGHTS: Record<string, number> = {
   all: 1.0,
   sistemas: 0.145,
   civil: 0.075,
@@ -91,7 +89,7 @@ const CAREER_WEIGHTS: Record<CareerFilter, number> = {
   doctorado_admin: 0.024,
 };
 
-const ADVISOR_WEIGHTS: Record<AdvisorFilter, number> = {
+const ADVISOR_WEIGHTS: Record<string, number> = {
   all: 1.0,
   valeria: 0.19,
   carlos: 0.17,

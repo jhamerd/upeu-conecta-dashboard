@@ -18,9 +18,8 @@ interface FunnelAndAttributionProps {
 
 const QUICK_FUNNEL_PILLS: { key: FunnelFilter; label: string }[] = [
   { key: "all", label: "Todos" },
-  { key: "pregrado_digital", label: "Pregrado Digital" },
-  { key: "ead", label: "EAD" },
-  { key: "cyber_posgrado", label: "Cyber Posgrado" },
+  { key: "pregrado_digital", label: "Pregrado Pauta Digital" },
+  { key: "ead", label: "Admisión EAD" },
 ];
 
 const CHANNEL_TEXT_CLS = {

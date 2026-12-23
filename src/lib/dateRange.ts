@@ -34,7 +34,7 @@ const MONTHS_ES_LONG = [
   "Diciembre",
 ];
 
-export const CONVOCATORIA_START_ISO = "2026-10-01";
+export const CONVOCATORIA_START_ISO = "2026-06-01";
 
 /**
  * Returns today's YYYY-MM-DD in America/Lima (UTC-5) reliably across SSR & browser.

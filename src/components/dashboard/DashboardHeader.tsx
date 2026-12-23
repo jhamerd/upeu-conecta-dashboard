@@ -36,7 +36,7 @@ export function DashboardHeader({
   onExport,
 }: DashboardHeaderProps) {
   const originOptions = getAvailableOrigins(filters.funnel);
-  const campaignOptions = getAvailableCampaigns(filters.origin);
+  const campaignOptions = getAvailableCampaigns(filters.origin, filters.funnel);
   const isOrganicOnly = isOrganicoOrigin(filters.origin);
   const facultyOptions = getAvailableFaculties(filters.campus, filters.funnel);
   const careerOptions = getAvailableCareers(
@@ -148,7 +148,7 @@ export function DashboardHeader({
               onApply={(next) => onUpdateFilters(next)}
             />
 
-            {/* 2. Embudo / Secuencia (Destacado + Buscador para 14 embudos reales) */}
+            {/* 2. Embudo / Secuencia (Solo los 2 embudos reales: EAD y Pregrado Pauta Digital) */}
             <FilterDropdown
               label="Embudo o Secuencia"
               icon="filter_alt"
@@ -156,9 +156,7 @@ export function DashboardHeader({
               options={FUNNEL_OPTIONS}
               onChange={(funnel) => onUpdateFilters({ funnel })}
               variant="violet"
-              searchable
-              searchPlaceholder="Buscar entre los 14 embudos UPeU..."
-              menuWidthClass="w-[340px]"
+              menuWidthClass="w-[330px]"
               maxTriggerWidthClass="max-w-[270px]"
             />
 
