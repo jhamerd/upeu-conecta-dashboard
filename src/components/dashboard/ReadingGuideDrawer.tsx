@@ -60,7 +60,7 @@ const GUIDE_SECTIONS: GuideItem[] = [
       "Radiografía en 10 segundos de captación, perfilamiento NOA IA, cola crítica SLA, contactabilidad, conversión y saturación del equipo.",
     whatItMeasures: [
       "Leads Totales Captados: volumen de contactos únicos (Contact Id) y mezcla Pauta vs. Orgánico.",
-      "Perfilados por NOA IA: % de leads calificados y temperatura (Caliente / Tibio / Frío).",
+      "Perfilados por NOA IA: mostrará «Sin datos» mientras los archivos Excel actuales no incluyan campos del Agente IA; se activará automáticamente al recibir datos reales por webhook (Nivel de interés y Resumen IA).",
       "Cola Crítica Sin Gestionar: leads activos sin 1er contacto y cuántos superan SLA > 15 min.",
       "Contactabilidad Efectiva: % de leads que llegaron a conversación bidireccional.",
       "Conversión Final (Lamb Admisión): % de inscritos sobre leads totales + ingresantes.",

@@ -322,45 +322,50 @@ def parse_opportunity(opp_raw: str, default_funnel: str, default_funnel_name: st
         or n.startswith("lost ")
     ) and not is_next_conv
 
+    # Los archivos Excel de Conecta CRM no incluyen columnas reales del Agente NOA IA
+    # (como Nivel de interés o Resumen IA), por lo que NO se infiere perfilamiento IA.
+    noa_profiled = False
+    noa_temp = None
+
     if funnel_code == "ead":
         if is_enrolled:
             stage_code, stage_name, stage_order = "inscrito", "Inscrito EAD", 5
-            is_bidirectional, noa_profiled, noa_temp = True, True, "caliente"
+            is_bidirectional = True
         elif "interesado" in n and "contactado" not in n:
             stage_code, stage_name, stage_order = "interesado", "Interesado", 4
-            is_bidirectional, noa_profiled, noa_temp = True, True, "caliente"
+            is_bidirectional = True
         elif "contactado" in n or "en contacto" in n:
             stage_code, stage_name, stage_order = "contactado", "Contactado", 3
-            is_bidirectional, noa_profiled, noa_temp = True, True, "tibio"
+            is_bidirectional = True
         elif "pre-calificado" in n or "precalificado" in n:
             stage_code, stage_name, stage_order = "pre_calificado", "Pre-calificado", 2
-            is_bidirectional, noa_profiled, noa_temp = False, True, "tibio"
+            is_bidirectional = False
         elif is_discarded:
             stage_code, stage_name, stage_order = "no_calificados", "No Calificados", 2
-            is_bidirectional, noa_profiled, noa_temp = False, False, "frio"
+            is_bidirectional = False
         else:
             stage_code, stage_name, stage_order = "sin_trabajar", "Sin trabajar", 1
-            is_bidirectional, noa_profiled, noa_temp = False, False, None
+            is_bidirectional = False
     else:
         # Admisión Pregrado Pauta Digital
         if is_enrolled:
             stage_code, stage_name, stage_order = "inscrito", "Inscrito", 5
-            is_bidirectional, noa_profiled, noa_temp = True, True, "caliente"
+            is_bidirectional = True
         elif "propuesta enviada" in n or ("interesado" in n and "contactado" not in n):
             stage_code, stage_name, stage_order = "propuesta_enviada", "Interesado / Propuesta enviada", 4
-            is_bidirectional, noa_profiled, noa_temp = True, True, "caliente"
+            is_bidirectional = True
         elif "en contacto" in n or "contactado" in n:
             stage_code, stage_name, stage_order = "en_contacto", "En contacto (1er a 3er intento)", 3
-            is_bidirectional, noa_profiled, noa_temp = True, True, "tibio"
+            is_bidirectional = True
         elif "registrado en landing" in n or "formulario recibido" in n:
             stage_code, stage_name, stage_order = "registrado_landing", "Registrado en landing", 2
-            is_bidirectional, noa_profiled, noa_temp = False, True, "tibio"
+            is_bidirectional = False
         elif is_discarded:
             stage_code, stage_name, stage_order = "descartado", "Descartado / No responde/No califica", 2
-            is_bidirectional, noa_profiled, noa_temp = False, False, "frio"
+            is_bidirectional = False
         else:
             stage_code, stage_name, stage_order = "nuevo_sin_gestionar", "Nuevo / Sin gestionar", 1
-            is_bidirectional, noa_profiled, noa_temp = False, False, None
+            is_bidirectional = False
 
     exit_status = "activo"
     discard_reason = None

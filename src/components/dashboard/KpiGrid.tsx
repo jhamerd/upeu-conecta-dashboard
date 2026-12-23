@@ -152,59 +152,99 @@ export function KpiGrid({ kpis }: KpiGridProps) {
       </article>
 
       {/* KPI 2: Perfilados por NOA IA */}
-      <article className="bg-card rounded-3xl p-7 shadow-exec flex flex-col justify-between gap-4 h-full">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-semibold text-noa-violet uppercase tracking-wide flex items-center gap-1.5">
-            <span
-              className="material-symbols-outlined text-[16px]"
-              aria-hidden="true"
-            >
-              auto_awesome
-            </span>
-            Perfilados por NOA IA
-          </span>
-          <span className="px-3 py-1 rounded-full bg-noa-soft text-noa-violet text-xs font-semibold tabular-nums">
-            {kpis.noaProfiledDelta}
-          </span>
-        </div>
-        <div className="flex items-end justify-between gap-4">
-          <div className="flex-1 min-w-0">
-            <p className="font-display text-3xl font-extrabold text-indigo-deep tabular-nums tracking-tight">
-              {kpis.noaProfiledPct.toFixed(1)}%
-            </p>
-            <div className="mt-3 flex flex-col gap-1.5">
-              <div className="w-full h-2.5 rounded-full bg-canvas overflow-hidden flex">
-                <div
-                  className="bg-coral-alert h-full transition-all duration-300"
-                  style={{ width: `${kpis.noaHotPct}%` }}
-                  title={`Caliente: ${kpis.noaHotPct}%`}
-                />
-                <div
-                  className="bg-amber-cap h-full transition-all duration-300"
-                  style={{ width: `${kpis.noaWarmPct}%` }}
-                  title={`Tibio: ${kpis.noaWarmPct}%`}
-                />
-                <div
-                  className="bg-cold-blue h-full transition-all duration-300"
-                  style={{ width: `${kpis.noaColdPct}%` }}
-                  title={`Frío: ${kpis.noaColdPct}%`}
-                />
-              </div>
-              <div className="flex items-center justify-between text-[11px] font-medium tabular-nums gap-1">
-                <span className="text-coral-text">Caliente {kpis.noaHotPct}%</span>
-                <span className="text-amber-text">Tibio {kpis.noaWarmPct}%</span>
-                <span className="text-cold-text">Frío {kpis.noaColdPct}%</span>
-              </div>
+      {(() => {
+        const hasNoaData =
+          kpis.noaProfiledPct > 0 ||
+          kpis.noaHotPct > 0 ||
+          kpis.noaWarmPct > 0 ||
+          kpis.noaColdPct > 0;
+        return (
+          <article className="bg-card rounded-3xl p-7 shadow-exec flex flex-col justify-between gap-4 h-full">
+            <div className="flex items-center justify-between gap-2">
+              <span
+                className={`text-xs font-semibold uppercase tracking-wide flex items-center gap-1.5 ${
+                  hasNoaData ? "text-noa-violet" : "text-slate-sub"
+                }`}
+              >
+                <span
+                  className="material-symbols-outlined text-[16px]"
+                  aria-hidden="true"
+                >
+                  auto_awesome
+                </span>
+                Perfilados por NOA IA
+              </span>
+              {hasNoaData ? (
+                <span className="px-3 py-1 rounded-full bg-noa-soft text-noa-violet text-xs font-semibold tabular-nums">
+                  {kpis.noaProfiledDelta}
+                </span>
+              ) : (
+                <span className="px-3 py-1 rounded-full bg-canvas text-slate-sub text-xs font-semibold">
+                  Sin datos
+                </span>
+              )}
             </div>
-          </div>
-          <MiniSparkline
-            data={kpis.noaSparkline}
-            color="#7C3AED"
-            gradientId="grad-kpi-noa"
-            unit="%"
-          />
-        </div>
-      </article>
+
+            {hasNoaData ? (
+              <div className="flex items-end justify-between gap-4">
+                <div className="flex-1 min-w-0">
+                  <p className="font-display text-3xl font-extrabold text-indigo-deep tabular-nums tracking-tight">
+                    {kpis.noaProfiledPct.toFixed(1)}%
+                  </p>
+                  <div className="mt-3 flex flex-col gap-1.5">
+                    <div className="w-full h-2.5 rounded-full bg-canvas overflow-hidden flex">
+                      <div
+                        className="bg-coral-alert h-full transition-all duration-300"
+                        style={{ width: `${kpis.noaHotPct}%` }}
+                        title={`Caliente: ${kpis.noaHotPct}%`}
+                      />
+                      <div
+                        className="bg-amber-cap h-full transition-all duration-300"
+                        style={{ width: `${kpis.noaWarmPct}%` }}
+                        title={`Tibio: ${kpis.noaWarmPct}%`}
+                      />
+                      <div
+                        className="bg-cold-blue h-full transition-all duration-300"
+                        style={{ width: `${kpis.noaColdPct}%` }}
+                        title={`Frío: ${kpis.noaColdPct}%`}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] font-medium tabular-nums gap-1">
+                      <span className="text-coral-text">
+                        Caliente {kpis.noaHotPct}%
+                      </span>
+                      <span className="text-amber-text">
+                        Tibio {kpis.noaWarmPct}%
+                      </span>
+                      <span className="text-cold-text">
+                        Frío {kpis.noaColdPct}%
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <MiniSparkline
+                  data={kpis.noaSparkline}
+                  color="#7C3AED"
+                  gradientId="grad-kpi-noa"
+                  unit="%"
+                />
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2.5">
+                <p className="font-display text-2xl font-extrabold text-slate-muted tracking-tight">
+                  Sin datos
+                </p>
+                <div className="w-full h-2 rounded-full bg-canvas overflow-hidden" />
+                <p className="text-[11px] text-slate-muted leading-snug">
+                  Los archivos Excel cargados no incluyen campos del Agente NOA
+                  IA. Se activará automáticamente al conectar el webhook de
+                  Conecta CRM.
+                </p>
+              </div>
+            )}
+          </article>
+        );
+      })()}
 
       {/* KPI 3: Cola Crítica Sin Gestionar */}
       <article className="bg-card rounded-3xl p-7 shadow-exec-coral flex flex-col justify-between gap-4 h-full">

@@ -45,7 +45,7 @@ export function StrategicInsightsSection({
           </h2>
         </div>
         <span className="px-3.5 py-1 rounded-full bg-card text-xs font-medium text-slate-sub shadow-sm">
-          Motor de Inteligencia · Conecta CRM + NOA IA
+          Motor de Inteligencia · Conecta CRM
         </span>
       </div>
 

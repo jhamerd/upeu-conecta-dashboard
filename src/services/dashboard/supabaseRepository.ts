@@ -64,8 +64,27 @@ export class SupabaseDashboardRepository implements IDashboardRepository {
     }
 
     const snapshot = data as unknown as DashboardSnapshot;
+    const noNoaData =
+      (snapshot.kpis?.noaProfiledPct ?? 0) === 0 &&
+      (snapshot.kpis?.noaHotPct ?? 0) === 0 &&
+      (snapshot.kpis?.noaWarmPct ?? 0) === 0 &&
+      (snapshot.kpis?.noaColdPct ?? 0) === 0;
+
+    const normalizedStages =
+      noNoaData && snapshot.funnel?.stages
+        ? snapshot.funnel.stages.map((st) =>
+            st.id === "all-stage-2" && st.count === 0
+              ? { ...st, name: "2. Pre-calificado NOA IA (Sin datos)" }
+              : st
+          )
+        : snapshot.funnel?.stages ?? [];
+
     return {
       ...snapshot,
+      funnel: {
+        ...snapshot.funnel,
+        stages: normalizedStages,
+      },
       source: "supabase",
       lastUpdatedIso: snapshot.lastUpdatedIso || new Date().toISOString(),
     };
