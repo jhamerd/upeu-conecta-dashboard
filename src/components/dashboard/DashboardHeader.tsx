@@ -24,6 +24,7 @@ interface DashboardHeaderProps {
   onUpdateFilters: (patch: Partial<DashboardFilters>) => void;
   onResetFilters: () => void;
   onExport: () => void;
+  onOpenGuide: () => void;
 }
 
 export function DashboardHeader({
@@ -34,6 +35,7 @@ export function DashboardHeader({
   onUpdateFilters,
   onResetFilters,
   onExport,
+  onOpenGuide,
 }: DashboardHeaderProps) {
   const originOptions = getAvailableOrigins(filters.funnel);
   const campaignOptions = getAvailableCampaigns(filters.origin, filters.funnel);
@@ -105,7 +107,7 @@ export function DashboardHeader({
 
           <div className="flex items-center gap-2.5 flex-wrap">
             <span
-              className={`px-3.5 py-1.5 rounded-full text-xs font-medium tabular-nums shadow-exec ${
+              className={`hidden xl:inline-flex px-3.5 py-1.5 rounded-full text-xs font-medium tabular-nums shadow-exec ${
                 filters.comparePrevious
                   ? "bg-card text-slate-sub"
                   : "bg-surface-soft text-slate-muted"
@@ -115,6 +117,19 @@ export function DashboardHeader({
                 ? "Comparativo vs. periodo anterior activo"
                 : "Comparativo desactivado"}
             </span>
+            <button
+              type="button"
+              onClick={onOpenGuide}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-card text-indigo-deep border border-surface-soft text-xs font-semibold shadow-exec hover:border-noa-violet/40 hover:text-noa-violet active:scale-[0.99] transition cursor-pointer"
+            >
+              <span
+                className="material-symbols-outlined text-[16px] text-noa-violet"
+                aria-hidden="true"
+              >
+                menu_book
+              </span>
+              Guía de lectura
+            </button>
             <button
               type="button"
               onClick={onExport}

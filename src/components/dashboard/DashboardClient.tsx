@@ -10,6 +10,7 @@ import { FunnelAndAttribution } from "./FunnelAndAttribution";
 import { GoalProgressSection } from "./GoalProgressSection";
 import { KpiGrid } from "./KpiGrid";
 import { PautaDetailsSection } from "./PautaDetailsSection";
+import { ReadingGuideDrawer } from "./ReadingGuideDrawer";
 import { RoiAndAttributionSection } from "./RoiAndAttributionSection";
 import { ShiftsAdvisorsAcademic } from "./ShiftsAdvisorsAcademic";
 import { StrategicInsightsSection } from "./StrategicInsightsSection";
@@ -43,6 +44,20 @@ export function DashboardClient({
   } = useDashboardData(initialSnapshot, initialPautaDetails, initialError);
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [guideOpen, setGuideOpen] = useState<boolean>(false);
+
+  const handleJumpToSection = (sectionId: string) => {
+    setTimeout(() => {
+      if (sectionId === "sec-header") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+      const el = document.getElementById(sectionId);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }, 80);
+  };
 
   const handleExportExecutive = () => {
     const csv = buildExecutiveCsv(snapshot);
@@ -82,6 +97,7 @@ export function DashboardClient({
         onUpdateFilters={updateFilters}
         onResetFilters={resetFilters}
         onExport={handleExportExecutive}
+        onOpenGuide={() => setGuideOpen(true)}
       />
 
       <main
@@ -128,69 +144,94 @@ export function DashboardClient({
         )}
 
         {/* Bloque 1: 6 KPIs Ejecutivos con Micro-Gráficos */}
-        <KpiGrid kpis={snapshot.kpis} />
+        <div id="sec-kpis" className="scroll-mt-44">
+          <KpiGrid kpis={snapshot.kpis} />
+        </div>
 
         {/* Bloque Operativo Detallado: Campañas UTM, Escuelas, Search y Explorador de Leads Reales */}
-        <PautaDetailsSection
-          details={pautaDetails}
-          selectedCampaigns={filters.campaigns}
-          selectedCareer={filters.career}
-          onToggleCampaign={handleToggleCampaign}
-          onSelectCareer={(career) => updateFilters({ career })}
-        />
+        <div id="sec-pauta-details" className="scroll-mt-44">
+          <PautaDetailsSection
+            details={pautaDetails}
+            selectedCampaigns={filters.campaigns}
+            selectedCareer={filters.career}
+            onToggleCampaign={handleToggleCampaign}
+            onSelectCareer={(career) => updateFilters({ career })}
+          />
+        </div>
 
         {/* Bloque Gerencial 1: Avance hacia la Meta de Inscritos */}
-        <GoalProgressSection
-          goalProgress={snapshot.goalProgress}
-          selectedCampus={filters.campus}
-          onSelectCampus={(campus) => updateFilters({ campus })}
-        />
+        <div id="sec-goals" className="scroll-mt-44">
+          <GoalProgressSection
+            goalProgress={snapshot.goalProgress}
+            selectedCampus={filters.campus}
+            onSelectCampus={(campus) => updateFilters({ campus })}
+          />
+        </div>
 
         {/* Bloque 2: Insights Estratégicos Automatizados */}
-        <StrategicInsightsSection insights={snapshot.insights} />
+        <div id="sec-insights" className="scroll-mt-44">
+          <StrategicInsightsSection insights={snapshot.insights} />
+        </div>
 
         {/* Bloque Gerencial 2 & 3: Evolución Temporal + Top 5 Motivos de Descarte */}
-        <WeeklyEvolutionAndDiscards
-          title={snapshot.evolutionTitle}
-          subtitle={snapshot.evolutionSubtitle}
-          weeklyEvolution={snapshot.weeklyEvolution}
-          discardReasons={snapshot.discardReasons}
-        />
+        <div id="sec-evolution" className="scroll-mt-44">
+          <WeeklyEvolutionAndDiscards
+            title={snapshot.evolutionTitle}
+            subtitle={snapshot.evolutionSubtitle}
+            weeklyEvolution={snapshot.weeklyEvolution}
+            discardReasons={snapshot.discardReasons}
+          />
+        </div>
 
         {/* Bloque 3: Embudo Dinámico + Atribución de Canales */}
-        <FunnelAndAttribution
-          funnel={snapshot.funnel}
-          channelAttribution={snapshot.channelAttribution}
-          selectedFunnel={filters.funnel}
-          onSelectFunnel={(funnel) => updateFilters({ funnel })}
-        />
+        <div id="sec-funnel" className="scroll-mt-44">
+          <FunnelAndAttribution
+            funnel={snapshot.funnel}
+            channelAttribution={snapshot.channelAttribution}
+            selectedFunnel={filters.funnel}
+            onSelectFunnel={(funnel) => updateFilters({ funnel })}
+          />
+        </div>
 
         {/* Bloque 4: Tiempos por Turno + Ranking Asesores + Explorador Académico */}
-        <ShiftsAdvisorsAcademic
-          shiftResponse={snapshot.shiftResponse}
-          advisorRanking={snapshot.advisorRanking}
-          selectedAdvisor={filters.advisor}
-          onSelectAdvisor={(advisor) => updateFilters({ advisor })}
-          academicExplorer={snapshot.academicExplorer}
-        />
+        <div id="sec-shifts" className="scroll-mt-44">
+          <ShiftsAdvisorsAcademic
+            shiftResponse={snapshot.shiftResponse}
+            advisorRanking={snapshot.advisorRanking}
+            selectedAdvisor={filters.advisor}
+            onSelectAdvisor={(advisor) => updateFilters({ advisor })}
+            academicExplorer={snapshot.academicExplorer}
+          />
+        </div>
 
         {/* Bloque 5: Inversión Meta Ads Manager y Eficiencia de Pauta */}
-        <RoiAndAttributionSection
-          roiAndAttribution={snapshot.roiAndAttribution}
-          filters={filters}
-          pautaDetails={pautaDetails}
-          onToggleCampaign={handleToggleCampaign}
-        />
+        <div id="sec-roi" className="scroll-mt-44">
+          <RoiAndAttributionSection
+            roiAndAttribution={snapshot.roiAndAttribution}
+            filters={filters}
+            pautaDetails={pautaDetails}
+            onToggleCampaign={handleToggleCampaign}
+          />
+        </div>
 
         {/* Bloque 6: Centro de Control de Desempeño y Planificación de Capacidad */}
-        <CapacityControlSection
-          capacity={snapshot.capacityControl}
-          rebalanced={rebalanced}
-          shiftScenario={shiftScenario}
-          onToggleRebalance={toggleRebalance}
-          onChangeShiftScenario={setShiftScenario}
-        />
+        <div id="sec-capacity" className="scroll-mt-44">
+          <CapacityControlSection
+            capacity={snapshot.capacityControl}
+            rebalanced={rebalanced}
+            shiftScenario={shiftScenario}
+            onToggleRebalance={toggleRebalance}
+            onChangeShiftScenario={setShiftScenario}
+          />
+        </div>
       </main>
+
+      {/* Interactive Reading Guide Drawer */}
+      <ReadingGuideDrawer
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        onJumpToSection={handleJumpToSection}
+      />
 
       {/* Export confirmation toast */}
       {toastMessage && (
